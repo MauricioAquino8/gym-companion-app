@@ -70,10 +70,11 @@ export default function Login() {
     "w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-emerald-400";
 
   return (
-    <main className="mx-auto max-w-md space-y-6 p-5">
+    <main className="mx-auto max-w-md gap-8 space-y-6 p-5 md:grid md:min-h-screen md:max-w-5xl md:grid-cols-2 md:items-center md:space-y-0 md:p-10">
+      <div className="space-y-6">
       <div className="relative overflow-hidden rounded-2xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={PHOTOS.hero} alt="Gimnasio con mancuernas" className="h-56 w-full object-cover" />
+        <img src={PHOTOS.hero} alt="Gimnasio con mancuernas" className="h-56 w-full object-cover md:h-80" />
         <div className="absolute inset-0 flex flex-col justify-end bg-black/55 p-5">
           <h1 className="text-3xl font-bold">Gym Companion</h1>
           <p className="text-slate-200">Tu plan de gimnasio, hecho para tus objetivos.</p>
@@ -84,7 +85,7 @@ export default function Login() {
         {FEATURES.map((f) => (
           <div key={f.title} className="overflow-hidden rounded-xl border border-white/10 bg-white/5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={f.img} alt={f.title} className="h-20 w-full object-cover" />
+            <img src={f.img} alt={f.title} className="h-20 w-full object-cover md:h-28" />
             <div className="p-2">
               <p className="text-xs font-semibold">{f.title}</p>
               <p className="mt-0.5 text-[11px] leading-tight text-slate-400">{f.text}</p>
@@ -93,6 +94,9 @@ export default function Login() {
         ))}
       </div>
 
+      </div>
+
+      <div className="space-y-6">
       <button
         onClick={guest}
         disabled={busy}
@@ -145,6 +149,7 @@ export default function Login() {
       </button>
 
       <p className="text-center text-[11px] text-slate-600">Fotos: Unsplash</p>
+      </div>
     </main>
   );
 }

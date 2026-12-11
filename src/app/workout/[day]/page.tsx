@@ -147,7 +147,7 @@ export default function Workout() {
     "w-24 rounded-xl border border-white/10 bg-white/5 py-2.5 text-center text-xl outline-none focus:border-emerald-400";
 
   return (
-    <main className="mx-auto max-w-md space-y-4 p-5">
+    <main className="mx-auto max-w-md space-y-4 p-5 md:max-w-5xl md:p-8">
       <div className="flex items-center justify-between text-sm">
         <Link href="/" className="text-slate-400 hover:text-slate-200">← Salir</Link>
         <span className="text-slate-400">{data.title}</span>
@@ -164,13 +164,15 @@ export default function Workout() {
         Ejercicio {exIdx + 1} de {data.exercises.length} · Serie {setNum} de {ex.sets}
       </p>
 
+      <div className="space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-8 md:space-y-0">
       {ex.image_url && (
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ex.image_url} alt={ex.name} className="w-full" />
+          <img src={ex.image_url} alt={ex.name} className="w-full md:max-h-[28rem] md:object-contain" />
         </div>
       )}
 
+        <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold">{ex.name}</h1>
         <p className="mt-1 text-sm capitalize text-slate-400">
@@ -221,6 +223,8 @@ export default function Workout() {
       <button onClick={skip} className="w-full py-2 text-sm text-slate-400 hover:text-slate-200">
         Saltar este ejercicio
       </button>
+        </div>
+      </div>
     </main>
   );
 }

@@ -102,7 +102,7 @@ export default function Home() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-md p-5">
+      <main className="mx-auto max-w-md p-5 md:max-w-5xl md:p-8">
         {header}
         <p className="mt-10 text-center text-slate-400">Cargando…</p>
       </main>
@@ -111,16 +111,17 @@ export default function Home() {
 
   if (plan) {
     return (
-      <main className="mx-auto max-w-md space-y-4 p-5">
+      <main className="mx-auto max-w-md space-y-4 p-5 md:max-w-5xl md:space-y-6 md:p-8">
         {header}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={PHOTOS.banner} alt="Entrenamiento con mancuernas" className="h-32 w-full rounded-2xl object-cover" />
+        <img src={PHOTOS.banner} alt="Entrenamiento con mancuernas" className="h-32 w-full rounded-2xl object-cover md:h-56" />
         <div>
           <h1 className="text-2xl font-bold">Tu semana</h1>
           <p className="text-sm text-slate-400">
             Elige un día para empezar. Los pesos se ajustan según tus series.
           </p>
         </div>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {plan.days.map((d, i) => (
           <div key={i} className={card}>
             <div className="flex items-start justify-between gap-3">
@@ -145,6 +146,7 @@ export default function Home() {
             </div>
           </div>
         ))}
+        </div>
         <button
           onClick={() => {
             setStep(0);
@@ -169,7 +171,7 @@ export default function Home() {
   const remaining = STEPS.length - step - 1;
 
   return (
-    <main className="mx-auto max-w-md space-y-5 p-5">
+    <main className="mx-auto max-w-md space-y-5 p-5 md:max-w-xl md:space-y-8 md:p-8">
       {header}
 
       <div>
@@ -191,9 +193,9 @@ export default function Home() {
         </div>
       </div>
 
-      <div className={`${card} min-h-64 space-y-5`}>
+      <div className={`${card} min-h-64 space-y-5 md:p-8`}>
         <div>
-          <h1 className="text-2xl font-bold">{cur.title}</h1>
+          <h1 className="text-2xl font-bold md:text-3xl">{cur.title}</h1>
           <p className="mt-1 text-sm text-slate-400">{cur.hint}</p>
         </div>
 
