@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { suggestWeight } from "@/lib/overload";
-import type { Plan, PlanDay } from "@/lib/exercises";
+import type { Plan, PlanDay, PlanExercise } from "@/lib/exercises";
 
 type Last = { reps: number | null; weight_kg: number | null };
 
@@ -13,6 +13,7 @@ export default function Workout() {
   const { day } = useParams<{ day: string }>();
   const [planId, setPlanId] = useState<string | null>(null);
   const [data, setData] = useState<PlanDay | null>(null);
+  const [missing, setMissing] = useState(false);
   const [lastById, setLastById] = useState<Record<string, Last>>({});
   const [exIdx, setExIdx] = useState(0);
   const [setNum, setSetNum] = useState(1);
@@ -20,6 +21,14 @@ export default function Workout() {
   const [weight, setWeight] = useState(0);
   const [done, setDone] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function prefill(ex: PlanExercise, last: Record<string, Last>) {
+    setReps(ex.reps);
+    setWeight(
+      suggestWeight(last[ex.exercise_id] ?? null, ex.reps, ex.start_weight_kg),
+    );
+  }
 
   useEffect(() => {
     (async () => {
@@ -30,41 +39,34 @@ export default function Workout() {
         .order("created_at", { ascending: false })
         .limit(1);
       const row = rows?.[0];
-      if (!row) return;
-      const d = (row.plan as Plan).days[Number(day)];
-      if (!d) return;
+      const d = row && (row.plan as Plan).days[Number(day)];
+      if (!row || !d) return setMissing(true);
       setPlanId(row.id);
 
-      const ids = d.exercises.map((e) => e.exercise_id);
       const { data: logs } = await supabase
         .from("set_logs")
         .select("exercise_id, reps, weight_kg")
-        .in("exercise_id", ids)
+        .in(
+          "exercise_id",
+          d.exercises.map((e) => e.exercise_id),
+        )
         .order("created_at", { ascending: false })
         .limit(200);
       const last: Record<string, Last> = {};
       for (const l of logs ?? []) last[l.exercise_id] ??= l;
       setLastById(last);
+      prefill(d.exercises[0], last);
       setData(d);
     })();
   }, [day]);
 
   const ex = data?.exercises[exIdx];
 
-  // Prefill reps/weight whenever the current exercise changes.
-  useEffect(() => {
-    if (!ex) return;
-    setReps(ex.reps);
-    setWeight(
-      suggestWeight(lastById[ex.exercise_id] ?? null, ex.reps, ex.start_weight_kg),
-    );
-  }, [ex, lastById]);
-
   async function logSet() {
     if (!data || !ex) return;
     setSaving(true);
-    const supabase = createClient();
-    await supabase.from("set_logs").insert({
+    setError(null);
+    const { error } = await createClient().from("set_logs").insert({
       plan_id: planId,
       exercise_id: ex.exercise_id,
       exercise_name: ex.name,
@@ -73,10 +75,15 @@ export default function Workout() {
       weight_kg: weight,
     });
     setSaving(false);
+    if (error) return setError(`Couldn't save this set: ${error.message}`);
 
     if (setNum < ex.sets) {
       setSetNum(setNum + 1);
     } else if (exIdx < data.exercises.length - 1) {
+      prefill(data.exercises[exIdx + 1], {
+        ...lastById,
+        [ex.exercise_id]: { reps, weight_kg: weight },
+      });
       setExIdx(exIdx + 1);
       setSetNum(1);
     } else {
@@ -84,72 +91,134 @@ export default function Workout() {
     }
   }
 
-  if (!data || !ex) return <main className="p-6">Loading…</main>;
+  function skip() {
+    if (!data) return;
+    if (exIdx < data.exercises.length - 1) {
+      prefill(data.exercises[exIdx + 1], lastById);
+      setExIdx(exIdx + 1);
+      setSetNum(1);
+    } else {
+      setDone(true);
+    }
+  }
+
+  if (missing) {
+    return (
+      <main className="mx-auto max-w-md space-y-4 p-6 text-center">
+        <p>We couldn&apos;t find that workout.</p>
+        <Link href="/" className="text-emerald-400">← Back to my week</Link>
+      </main>
+    );
+  }
+  if (!data || !ex) {
+    return <main className="p-6 text-center text-slate-400">Loading…</main>;
+  }
 
   if (done) {
     return (
-      <main className="mx-auto max-w-md space-y-4 p-6 text-center">
-        <h1 className="text-3xl font-bold">Workout complete 💪</h1>
-        <p className="text-gray-600">Your weights are saved for next time.</p>
-        <Link href="/" className="block rounded-lg bg-black py-3 text-white">
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-6 text-center">
+        <div className="text-6xl">💪</div>
+        <h1 className="text-3xl font-bold">Workout complete!</h1>
+        <p className="text-slate-400">
+          Your weights are saved. Next time we&apos;ll suggest more if you hit your reps.
+        </p>
+        <Link
+          href="/"
+          className="rounded-xl bg-emerald-500 py-3.5 font-semibold text-slate-950 hover:bg-emerald-400"
+        >
           Back to my week
         </Link>
       </main>
     );
   }
 
+  const total = data.exercises.reduce((n, e) => n + e.sets, 0);
+  const before = data.exercises
+    .slice(0, exIdx)
+    .reduce((n, e) => n + e.sets, 0);
+  const progress = Math.round(((before + setNum - 1) / total) * 100);
+
   const step = (set: (n: number) => void, v: number, d: number) =>
     set(Math.max(0, Math.round((v + d) * 10) / 10));
-  const btn = "h-12 w-12 rounded-lg border text-xl";
+  const stepBtn =
+    "h-12 w-12 rounded-xl border border-white/15 text-xl hover:bg-white/10";
+  const numInput =
+    "w-24 rounded-xl border border-white/10 bg-white/5 py-2.5 text-center text-xl outline-none focus:border-emerald-400";
 
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
-      <p className="text-sm text-gray-600">
-        {data.title} · Exercise {exIdx + 1}/{data.exercises.length} · Set {setNum}/{ex.sets}
+    <main className="mx-auto max-w-md space-y-4 p-5">
+      <div className="flex items-center justify-between text-sm">
+        <Link href="/" className="text-slate-400 hover:text-slate-200">← Exit</Link>
+        <span className="text-slate-400">{data.title}</span>
+      </div>
+
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div
+          className="h-full rounded-full bg-emerald-400 transition-all"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+
+      <p className="text-sm text-slate-400">
+        Exercise {exIdx + 1} of {data.exercises.length} · Set {setNum} of {ex.sets}
       </p>
+
       {ex.image_url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={ex.image_url} alt={ex.name} className="w-full rounded-xl border" />
+        <div className="overflow-hidden rounded-2xl border border-white/10 bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ex.image_url} alt={ex.name} className="w-full" />
+        </div>
       )}
-      <h1 className="text-2xl font-bold">{ex.name}</h1>
-      <p className="text-sm text-gray-600">
-        {ex.primary_muscles.join(", ")} · target {ex.sets}×{ex.reps} · rest {ex.rest_sec}s
-      </p>
 
-      <div className="flex items-center justify-between">
-        <span className="font-medium">Weight (kg)</span>
-        <div className="flex items-center gap-2">
-          <button className={btn} onClick={() => step(setWeight, weight, -2.5)}>−</button>
-          <input
-            type="number"
-            value={weight}
-            onChange={(e) => setWeight(Number(e.target.value))}
-            className="w-20 rounded-lg border p-2 text-center text-lg"
-          />
-          <button className={btn} onClick={() => step(setWeight, weight, 2.5)}>+</button>
+      <div>
+        <h1 className="text-2xl font-bold">{ex.name}</h1>
+        <p className="mt-1 text-sm capitalize text-slate-400">
+          {ex.primary_muscles.join(", ")} · target {ex.sets}×{ex.reps} · rest {ex.rest_sec}s
+        </p>
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div className="flex items-center justify-between">
+          <span className="font-medium">Weight (kg)</span>
+          <div className="flex items-center gap-2">
+            <button className={stepBtn} onClick={() => step(setWeight, weight, -2.5)}>−</button>
+            <input
+              type="number"
+              value={weight}
+              onChange={(e) => setWeight(Number(e.target.value))}
+              className={numInput}
+            />
+            <button className={stepBtn} onClick={() => step(setWeight, weight, 2.5)}>+</button>
+          </div>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="font-medium">Reps</span>
+          <div className="flex items-center gap-2">
+            <button className={stepBtn} onClick={() => step(setReps, reps, -1)}>−</button>
+            <input
+              type="number"
+              value={reps}
+              onChange={(e) => setReps(Number(e.target.value))}
+              className={numInput}
+            />
+            <button className={stepBtn} onClick={() => step(setReps, reps, 1)}>+</button>
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <span className="font-medium">Reps</span>
-        <div className="flex items-center gap-2">
-          <button className={btn} onClick={() => step(setReps, reps, -1)}>−</button>
-          <input
-            type="number"
-            value={reps}
-            onChange={(e) => setReps(Number(e.target.value))}
-            className="w-20 rounded-lg border p-2 text-center text-lg"
-          />
-          <button className={btn} onClick={() => step(setReps, reps, 1)}>+</button>
-        </div>
-      </div>
+      {error && (
+        <p className="rounded-xl bg-red-500/10 p-3 text-sm text-red-300">{error}</p>
+      )}
 
       <button
         onClick={logSet}
         disabled={saving}
-        className="w-full rounded-lg bg-black py-4 text-lg font-medium text-white disabled:opacity-50"
+        className="w-full rounded-xl bg-emerald-500 py-4 text-lg font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
       >
         {saving ? "Saving…" : "Log set & next"}
+      </button>
+      <button onClick={skip} className="w-full py-2 text-sm text-slate-400 hover:text-slate-200">
+        Skip this exercise
       </button>
     </main>
   );
