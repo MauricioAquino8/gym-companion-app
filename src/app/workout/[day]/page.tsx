@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { suggestWeight } from "@/lib/overload";
 import type { Plan, PlanDay, PlanExercise } from "@/lib/exercises";
+import { muscleEs } from "@/lib/i18n";
 
 type Last = { reps: number | null; weight_kg: number | null };
 
@@ -75,7 +76,7 @@ export default function Workout() {
       weight_kg: weight,
     });
     setSaving(false);
-    if (error) return setError(`Couldn't save this set: ${error.message}`);
+    if (error) return setError(`No pudimos guardar esta serie: ${error.message}`);
 
     if (setNum < ex.sets) {
       setSetNum(setNum + 1);
@@ -105,28 +106,28 @@ export default function Workout() {
   if (missing) {
     return (
       <main className="mx-auto max-w-md space-y-4 p-6 text-center">
-        <p>We couldn&apos;t find that workout.</p>
-        <Link href="/" className="text-emerald-400">← Back to my week</Link>
+        <p>No encontramos ese entrenamiento.</p>
+        <Link href="/" className="text-emerald-400">← Volver a mi semana</Link>
       </main>
     );
   }
   if (!data || !ex) {
-    return <main className="p-6 text-center text-slate-400">Loading…</main>;
+    return <main className="p-6 text-center text-slate-400">Cargando…</main>;
   }
 
   if (done) {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-6 text-center">
         <div className="text-6xl">💪</div>
-        <h1 className="text-3xl font-bold">Workout complete!</h1>
+        <h1 className="text-3xl font-bold">¡Entrenamiento completo!</h1>
         <p className="text-slate-400">
-          Your weights are saved. Next time we&apos;ll suggest more if you hit your reps.
+          Tus pesos quedaron guardados. La próxima vez te sugeriremos más si cumples tus repeticiones.
         </p>
         <Link
           href="/"
           className="rounded-xl bg-emerald-500 py-3.5 font-semibold text-slate-950 hover:bg-emerald-400"
         >
-          Back to my week
+          Volver a mi semana
         </Link>
       </main>
     );
@@ -148,7 +149,7 @@ export default function Workout() {
   return (
     <main className="mx-auto max-w-md space-y-4 p-5">
       <div className="flex items-center justify-between text-sm">
-        <Link href="/" className="text-slate-400 hover:text-slate-200">← Exit</Link>
+        <Link href="/" className="text-slate-400 hover:text-slate-200">← Salir</Link>
         <span className="text-slate-400">{data.title}</span>
       </div>
 
@@ -160,7 +161,7 @@ export default function Workout() {
       </div>
 
       <p className="text-sm text-slate-400">
-        Exercise {exIdx + 1} of {data.exercises.length} · Set {setNum} of {ex.sets}
+        Ejercicio {exIdx + 1} de {data.exercises.length} · Serie {setNum} de {ex.sets}
       </p>
 
       {ex.image_url && (
@@ -173,13 +174,13 @@ export default function Workout() {
       <div>
         <h1 className="text-2xl font-bold">{ex.name}</h1>
         <p className="mt-1 text-sm capitalize text-slate-400">
-          {ex.primary_muscles.join(", ")} · target {ex.sets}×{ex.reps} · rest {ex.rest_sec}s
+          {ex.primary_muscles.map(muscleEs).join(", ")} · meta {ex.sets}×{ex.reps} · descanso {ex.rest_sec}s
         </p>
       </div>
 
       <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
         <div className="flex items-center justify-between">
-          <span className="font-medium">Weight (kg)</span>
+          <span className="font-medium">Peso (kg)</span>
           <div className="flex items-center gap-2">
             <button className={stepBtn} onClick={() => step(setWeight, weight, -2.5)}>−</button>
             <input
@@ -192,7 +193,7 @@ export default function Workout() {
           </div>
         </div>
         <div className="flex items-center justify-between">
-          <span className="font-medium">Reps</span>
+          <span className="font-medium">Repeticiones</span>
           <div className="flex items-center gap-2">
             <button className={stepBtn} onClick={() => step(setReps, reps, -1)}>−</button>
             <input
@@ -215,10 +216,10 @@ export default function Workout() {
         disabled={saving}
         className="w-full rounded-xl bg-emerald-500 py-4 text-lg font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
       >
-        {saving ? "Saving…" : "Log set & next"}
+        {saving ? "Guardando…" : "Registrar serie y seguir"}
       </button>
       <button onClick={skip} className="w-full py-2 text-sm text-slate-400 hover:text-slate-200">
-        Skip this exercise
+        Saltar este ejercicio
       </button>
     </main>
   );

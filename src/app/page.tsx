@@ -5,23 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Plan, Profile } from "@/lib/exercises";
-
-const EQUIPMENT = [
-  "body only",
-  "dumbbell",
-  "barbell",
-  "cable",
-  "machine",
-  "kettlebells",
-  "bands",
-];
-
-const GOALS = [
-  ["build_muscle", "Build muscle"],
-  ["lose_fat", "Lose fat"],
-  ["strength", "Get stronger"],
-  ["general_fitness", "General fitness"],
-];
+import { EQUIPMENT, GOALS, LEVELS, PHOTOS } from "@/lib/i18n";
 
 const card = "rounded-2xl border border-white/10 bg-white/5 p-4";
 const field =
@@ -78,12 +62,12 @@ export default function Home() {
         return;
       }
       if (!res.ok) {
-        setError(json.error ?? "Something went wrong. Please try again.");
+        setError(json.error ?? "Algo salió mal. Intenta de nuevo.");
       } else {
         setPlan(json.plan as Plan);
       }
     } catch {
-      setError("Network error. Please try again.");
+      setError("Error de red. Intenta de nuevo.");
     } finally {
       setGenerating(false);
     }
@@ -98,7 +82,7 @@ export default function Home() {
         <span>🏋️</span> Gym Companion
       </div>
       <button onClick={signOut} className="text-sm text-slate-400 hover:text-slate-200">
-        Sign out
+        Cerrar sesión
       </button>
     </header>
   );
@@ -107,7 +91,7 @@ export default function Home() {
     return (
       <main className="mx-auto max-w-md p-5">
         {header}
-        <p className="mt-10 text-center text-slate-400">Loading…</p>
+        <p className="mt-10 text-center text-slate-400">Cargando…</p>
       </main>
     );
   }
@@ -116,10 +100,12 @@ export default function Home() {
     return (
       <main className="mx-auto max-w-md space-y-4 p-5">
         {header}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={PHOTOS.banner} alt="Entrenamiento con mancuernas" className="h-32 w-full rounded-2xl object-cover" />
         <div>
-          <h1 className="text-2xl font-bold">Your week</h1>
+          <h1 className="text-2xl font-bold">Tu semana</h1>
           <p className="text-sm text-slate-400">
-            Pick a day to start. Weights adjust as you log your sets.
+            Elige un día para empezar. Los pesos se ajustan según tus series.
           </p>
         </div>
         {plan.days.map((d, i) => (
@@ -127,21 +113,21 @@ export default function Home() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-emerald-400">
-                  Day {i + 1}
+                  Día {i + 1}
                 </p>
                 <h2 className="text-lg font-semibold">{d.title}</h2>
                 <p className="mt-1 text-sm capitalize text-slate-400">
                   {d.focus_muscles.join(" · ")}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {d.exercises.length} exercises
+                  {d.exercises.length} ejercicios
                 </p>
               </div>
               <Link
                 href={`/workout/${i}`}
                 className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
               >
-                Start
+                Empezar
               </Link>
             </div>
           </div>
@@ -150,7 +136,7 @@ export default function Home() {
           onClick={() => setPlan(null)}
           className="w-full rounded-xl border border-white/15 py-3 text-sm hover:bg-white/5"
         >
-          Create a new plan
+          Crear un nuevo plan
         </button>
       </main>
     );
@@ -159,53 +145,53 @@ export default function Home() {
   return (
     <main className="mx-auto max-w-md space-y-5 p-5">
       {header}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={PHOTOS.banner} alt="Entrenamiento con mancuernas" className="h-32 w-full rounded-2xl object-cover" />
       <div>
-        <h1 className="text-2xl font-bold">Let&apos;s build your plan</h1>
+        <h1 className="text-2xl font-bold">Armemos tu plan</h1>
         <p className="text-sm text-slate-400">
-          Tell us about you and we&apos;ll create your week.
+          Cuéntanos sobre ti y crearemos tu semana.
         </p>
       </div>
 
       <div className={`${card} space-y-4`}>
         <div className="grid grid-cols-3 gap-3">
-          <label className="text-sm text-slate-300">Age
+          <label className="text-sm text-slate-300">Edad
             <input type="number" className={field} value={form.age} onChange={num("age")} />
           </label>
-          <label className="text-sm text-slate-300">Height (cm)
+          <label className="text-sm text-slate-300">Estatura (cm)
             <input type="number" className={field} value={form.height_cm} onChange={num("height_cm")} />
           </label>
-          <label className="text-sm text-slate-300">Weight (kg)
+          <label className="text-sm text-slate-300">Peso (kg)
             <input type="number" className={field} value={form.weight_kg} onChange={num("weight_kg")} />
           </label>
         </div>
 
-        <label className="block text-sm text-slate-300">Goal
+        <label className="block text-sm text-slate-300">Objetivo
           <select className={field} value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })}>
             {GOALS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
 
-        <label className="block text-sm text-slate-300">Experience
+        <label className="block text-sm text-slate-300">Experiencia
           <select className={field} value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })}>
-            <option value="beginner">Beginner</option>
-            <option value="intermediate">Intermediate</option>
-            <option value="advanced">Advanced</option>
+            {LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
 
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm text-slate-300">Days / week
+          <label className="text-sm text-slate-300">Días por semana
             <input type="number" min={1} max={6} className={field} value={form.days_per_week} onChange={num("days_per_week")} />
           </label>
-          <label className="text-sm text-slate-300">Minutes / day
+          <label className="text-sm text-slate-300">Minutos por día
             <input type="number" min={15} max={120} className={field} value={form.minutes_per_day} onChange={num("minutes_per_day")} />
           </label>
         </div>
 
         <fieldset>
-          <legend className="text-sm text-slate-300">Equipment you have</legend>
+          <legend className="text-sm text-slate-300">Equipo disponible</legend>
           <div className="mt-2 flex flex-wrap gap-2">
-            {EQUIPMENT.map((eq) => {
+            {EQUIPMENT.map(([eq, label]) => {
               const on = form.equipment.includes(eq);
               return (
                 <button
@@ -219,13 +205,13 @@ export default function Home() {
                         : [...form.equipment, eq],
                     })
                   }
-                  className={`rounded-full border px-3 py-1.5 text-sm capitalize transition ${
+                  className={`rounded-full border px-3 py-1.5 text-sm transition ${
                     on
                       ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
                       : "border-white/15 text-slate-400"
                   }`}
                 >
-                  {eq}
+                  {label}
                 </button>
               );
             })}
@@ -241,7 +227,7 @@ export default function Home() {
         disabled={generating}
         className="w-full rounded-xl bg-emerald-500 py-4 text-lg font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
       >
-        {generating ? "Building your plan… (about 10 seconds)" : "Create my plan"}
+        {generating ? "Creando tu plan… (unos 10 segundos)" : "Crear mi plan"}
       </button>
     </main>
   );

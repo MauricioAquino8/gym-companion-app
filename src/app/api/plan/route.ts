@@ -34,6 +34,7 @@ const schema = {
                 additionalProperties: false,
                 required: [
                   "exercise_id",
+                  "name_es",
                   "sets",
                   "reps",
                   "rest_sec",
@@ -41,6 +42,7 @@ const schema = {
                 ],
                 properties: {
                   exercise_id: { type: "string" },
+                  name_es: { type: "string" },
                   sets: { type: "integer" },
                   reps: { type: "integer" },
                   rest_sec: { type: "integer" },
@@ -60,11 +62,11 @@ export async function POST(req: Request) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Debes iniciar sesión" }, { status: 401 });
 
   const profile = (await req.json()) as Profile;
   if (!profile?.days_per_week || !profile?.minutes_per_day) {
-    return NextResponse.json({ error: "Invalid profile" }, { status: 400 });
+    return NextResponse.json({ error: "Perfil inválido" }, { status: 400 });
   }
 
   const catalog = await getCatalog();
@@ -81,6 +83,8 @@ export async function POST(req: Request) {
     `Create ${profile.days_per_week} workout days, each fitting ${profile.minutes_per_day} minutes ` +
     `(about 3 minutes per set including rest). Use a sensible split (full body for 3 days or fewer). ` +
     `start_weight_kg is a conservative starting weight in kg (0 for bodyweight). ` +
+    `Write every title, every focus_muscles entry and name_es (the exercise name) in natural Spanish; ` +
+    `keep exercise_id exactly as given. ` +
     `Use ONLY these exercise IDs (id|name|muscle):\n${list}`;
 
   const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -107,17 +111,21 @@ export async function POST(req: Request) {
   if (!aiRes.ok) {
     const detail = await aiRes.text();
     return NextResponse.json(
-      { error: "OpenAI request failed", detail },
+      { error: "No pudimos generar el plan. Intenta de nuevo.", detail },
       { status: 502 },
     );
   }
 
   const aiJson = await aiRes.json();
-  let raw: { days: Plan["days"] };
+  let raw: {
+    days: (Omit<Plan["days"][number], "exercises"> & {
+      exercises: (Plan["days"][number]["exercises"][number] & { name_es?: string })[];
+    })[];
+  };
   try {
     raw = JSON.parse(aiJson.choices[0].message.content);
   } catch {
-    return NextResponse.json({ error: "Bad model output" }, { status: 502 });
+    return NextResponse.json({ error: "Respuesta inválida del modelo. Intenta de nuevo." }, { status: 502 });
   }
 
   // Drop unknown IDs and attach name/image/muscles from the catalog.
@@ -132,7 +140,7 @@ export async function POST(req: Request) {
           return [
             {
               exercise_id: c.id,
-              name: c.name,
+              name: e.name_es?.trim() || c.name,
               image_url: imageUrl(c),
               primary_muscles: c.primaryMuscles,
               sets: e.sets,
@@ -147,7 +155,7 @@ export async function POST(req: Request) {
   };
 
   if (plan.days.length === 0) {
-    return NextResponse.json({ error: "Empty plan" }, { status: 502 });
+    return NextResponse.json({ error: "El plan salió vacío. Intenta de nuevo." }, { status: 502 });
   }
 
   const { data, error } = await supabase
