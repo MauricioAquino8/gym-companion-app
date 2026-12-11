@@ -8,14 +8,30 @@ import type { Plan, Profile } from "@/lib/exercises";
 import { EQUIPMENT, GOALS, LEVELS, PHOTOS } from "@/lib/i18n";
 
 const card = "rounded-2xl border border-white/10 bg-white/5 p-4";
-const field =
-  "mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 outline-none focus:border-emerald-400";
+
+type NumKey = "age" | "height_cm" | "weight_kg" | "days_per_week" | "minutes_per_day";
+type Step =
+  | { kind: "number"; key: NumKey; title: string; hint: string; unit: string; min: number; max: number }
+  | { kind: "choice"; key: "goal" | "experience"; title: string; hint: string; options: [string, string][] }
+  | { kind: "multi"; key: "equipment"; title: string; hint: string };
+
+const STEPS: Step[] = [
+  { kind: "number", key: "age", title: "¿Cuántos años tienes?", hint: "Nos ayuda a ajustar la intensidad.", unit: "años", min: 14, max: 90 },
+  { kind: "number", key: "height_cm", title: "¿Cuánto mides?", hint: "En centímetros.", unit: "cm", min: 120, max: 230 },
+  { kind: "number", key: "weight_kg", title: "¿Cuánto pesas?", hint: "En kilogramos.", unit: "kg", min: 30, max: 250 },
+  { kind: "choice", key: "goal", title: "¿Cuál es tu objetivo?", hint: "Elige el que más te importe ahora.", options: GOALS },
+  { kind: "choice", key: "experience", title: "¿Cuánta experiencia tienes?", hint: "Sé honesto, así el plan te queda bien.", options: LEVELS },
+  { kind: "number", key: "days_per_week", title: "¿Cuántos días por semana puedes entrenar?", hint: "Entre 1 y 6 días.", unit: "días", min: 1, max: 6 },
+  { kind: "number", key: "minutes_per_day", title: "¿Cuánto tiempo tienes por día?", hint: "Entre 15 y 120 minutos.", unit: "min", min: 15, max: 120 },
+  { kind: "multi", key: "equipment", title: "¿Qué equipo tienes?", hint: "Elige todo lo que puedas usar." },
+];
 
 export default function Home() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<Profile>({
     age: 25,
@@ -72,9 +88,6 @@ export default function Home() {
       setGenerating(false);
     }
   }
-
-  const num = (k: keyof Profile) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm({ ...form, [k]: Number(e.target.value) });
 
   const header = (
     <header className="flex items-center justify-between">
@@ -133,7 +146,10 @@ export default function Home() {
           </div>
         ))}
         <button
-          onClick={() => setPlan(null)}
+          onClick={() => {
+            setStep(0);
+            setPlan(null);
+          }}
           className="w-full rounded-xl border border-white/15 py-3 text-sm hover:bg-white/5"
         >
           Crear un nuevo plan
@@ -142,93 +158,153 @@ export default function Home() {
     );
   }
 
+  const cur = STEPS[step];
+  const isLast = step === STEPS.length - 1;
+  const valid =
+    cur.kind === "number"
+      ? form[cur.key] >= cur.min && form[cur.key] <= cur.max
+      : cur.kind === "multi"
+        ? form.equipment.length > 0
+        : true;
+  const remaining = STEPS.length - step - 1;
+
   return (
     <main className="mx-auto max-w-md space-y-5 p-5">
       {header}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={PHOTOS.banner} alt="Entrenamiento con mancuernas" className="h-32 w-full rounded-2xl object-cover" />
+
       <div>
-        <h1 className="text-2xl font-bold">Armemos tu plan</h1>
-        <p className="text-sm text-slate-400">
-          Cuéntanos sobre ti y crearemos tu semana.
-        </p>
+        <div className="mb-2 flex items-center justify-between text-sm text-slate-400">
+          <span>
+            Pregunta {step + 1} de {STEPS.length}
+          </span>
+          <span>
+            {remaining === 0
+              ? "¡Última pregunta!"
+              : `Faltan ${remaining} ${remaining === 1 ? "pregunta" : "preguntas"}`}
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+          />
+        </div>
       </div>
 
-      <div className={`${card} space-y-4`}>
-        <div className="grid grid-cols-3 gap-3">
-          <label className="text-sm text-slate-300">Edad
-            <input type="number" className={field} value={form.age} onChange={num("age")} />
-          </label>
-          <label className="text-sm text-slate-300">Estatura (cm)
-            <input type="number" className={field} value={form.height_cm} onChange={num("height_cm")} />
-          </label>
-          <label className="text-sm text-slate-300">Peso (kg)
-            <input type="number" className={field} value={form.weight_kg} onChange={num("weight_kg")} />
-          </label>
+      <div className={`${card} min-h-64 space-y-5`}>
+        <div>
+          <h1 className="text-2xl font-bold">{cur.title}</h1>
+          <p className="mt-1 text-sm text-slate-400">{cur.hint}</p>
         </div>
 
-        <label className="block text-sm text-slate-300">Objetivo
-          <select className={field} value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })}>
-            {GOALS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
-
-        <label className="block text-sm text-slate-300">Experiencia
-          <select className={field} value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })}>
-            {LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
-
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm text-slate-300">Días por semana
-            <input type="number" min={1} max={6} className={field} value={form.days_per_week} onChange={num("days_per_week")} />
-          </label>
-          <label className="text-sm text-slate-300">Minutos por día
-            <input type="number" min={15} max={120} className={field} value={form.minutes_per_day} onChange={num("minutes_per_day")} />
-          </label>
-        </div>
-
-        <fieldset>
-          <legend className="text-sm text-slate-300">Equipo disponible</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {EQUIPMENT.map(([eq, label]) => {
-              const on = form.equipment.includes(eq);
-              return (
-                <button
-                  key={eq}
-                  type="button"
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      equipment: on
-                        ? form.equipment.filter((x) => x !== eq)
-                        : [...form.equipment, eq],
-                    })
-                  }
-                  className={`rounded-full border px-3 py-1.5 text-sm transition ${
-                    on
-                      ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
-                      : "border-white/15 text-slate-400"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
+        {cur.kind === "number" && (
+          <div>
+            <div className="flex items-center gap-3">
+              <input
+                type="number"
+                inputMode="numeric"
+                autoFocus
+                min={cur.min}
+                max={cur.max}
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-4 text-3xl font-semibold outline-none focus:border-emerald-400"
+                value={form[cur.key] || ""}
+                onChange={(e) => setForm({ ...form, [cur.key]: Number(e.target.value) })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && valid) setStep(step + 1);
+                }}
+              />
+              <span className="text-slate-400">{cur.unit}</span>
+            </div>
+            {!valid && (
+              <p className="mt-2 text-sm text-amber-300">
+                Ingresa un valor entre {cur.min} y {cur.max}.
+              </p>
+            )}
           </div>
-        </fieldset>
+        )}
+
+        {cur.kind === "choice" && (
+          <div className="space-y-2">
+            {cur.options.map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setForm({ ...form, [cur.key]: v })}
+                className={`w-full rounded-xl border px-4 py-3.5 text-left text-lg transition ${
+                  form[cur.key] === v
+                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
+                    : "border-white/15 text-slate-300 hover:bg-white/5"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {cur.kind === "multi" && (
+          <div>
+            <div className="flex flex-wrap gap-2">
+              {EQUIPMENT.map(([eq, label]) => {
+                const on = form.equipment.includes(eq);
+                return (
+                  <button
+                    key={eq}
+                    type="button"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        equipment: on
+                          ? form.equipment.filter((x) => x !== eq)
+                          : [...form.equipment, eq],
+                      })
+                    }
+                    className={`rounded-full border px-4 py-2 text-base transition ${
+                      on
+                        ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
+                        : "border-white/15 text-slate-400"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            {!valid && (
+              <p className="mt-3 text-sm text-amber-300">Elige al menos una opción.</p>
+            )}
+          </div>
+        )}
       </div>
 
       {error && (
         <p className="rounded-xl bg-red-500/10 p-3 text-sm text-red-300">{error}</p>
       )}
-      <button
-        onClick={generate}
-        disabled={generating}
-        className="w-full rounded-xl bg-emerald-500 py-4 text-lg font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
-      >
-        {generating ? "Creando tu plan… (unos 10 segundos)" : "Crear mi plan"}
-      </button>
+
+      <div className="flex gap-3">
+        {step > 0 && (
+          <button
+            type="button"
+            onClick={() => setStep(step - 1)}
+            disabled={generating}
+            className="rounded-xl border border-white/15 px-6 py-4 font-medium hover:bg-white/5 disabled:opacity-50"
+          >
+            Atrás
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={!valid || generating}
+          onClick={() => (isLast ? generate() : setStep(step + 1))}
+          className="flex-1 rounded-xl bg-emerald-500 py-4 text-lg font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+        >
+          {isLast
+            ? generating
+              ? "Creando tu plan… (unos 10 segundos)"
+              : "Crear mi plan"
+            : "Siguiente"}
+        </button>
+      </div>
     </main>
   );
 }
